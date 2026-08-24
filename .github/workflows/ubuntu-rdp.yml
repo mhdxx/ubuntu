@@ -1,0 +1,54 @@
+name: Ubuntu RDP Server
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+
+    steps:
+      - name: 1. Update System
+        run: |
+          sudo apt update
+          sudo apt upgrade -y
+
+      - name: 2. Install Desktop Environment & RDP
+        run: |
+          sudo apt install -y xfce4 xfce4-goodies xrdp
+          echo xfce4-session > ~/.xsession
+          sudo systemctl enable xrdp
+          sudo systemctl start xrdp
+
+      - name: 3. Set User Password
+        run: |
+          echo "runner:NvDAdmin@2024" | sudo chpasswd
+
+      - name: 4. Install Tailscale
+        run: |
+          curl -fsSL https://tailscale.com/install.sh | sh
+
+      - name: 5. Connect to Tailscale
+        env:
+          TAILSCALE_AUTHKEY: ${{ secrets.TAILSCALE_AUTHKEY }}
+        run: |
+          sudo tailscale up --authkey="$TAILSCALE_AUTHKEY" --hostname="github-ubuntu-rdp"
+          sleep 10
+          IP=$(sudo tailscale ip -4)
+          
+          echo ""
+          echo "=================================================="
+          echo "  >>> RDP SERVER IS READY! <<<"
+          echo "  Tailscale IP : $IP"
+          echo "  Username     : runner"
+          echo "  Password     : NvDAdmin@2024"
+          echo "  >> Use any RDP client to connect to: $IP"
+          echo "=================================================="
+
+      - name: 6. Keep Server Alive
+        run: |
+          for i in {1..2880}; do
+            sleep 60
+            echo "[$i/2880] Server running..."
+          done
